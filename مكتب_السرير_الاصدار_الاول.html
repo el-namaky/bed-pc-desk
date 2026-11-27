@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>محاكي مكتب السرير المفصلي - الإصدار الأول (مسمار ومجرى)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #ffffff;
+            color: #0f172a;
+            overflow: hidden;
+            user-select: none;
+        }
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #1e293b;
+            height: 6px;
+            border-radius: 999px;
+            outline: none;
+            border: 1px solid #334155;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            border: 2px solid #0f172a;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            background: #7dd3fc;
+        }
+        input[type="range"]:disabled::-webkit-slider-thumb {
+            background: #ef4444;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col md:flex-row overflow-hidden bg-white">
+
+    <!-- منطقة العرض ثلاثي الأبعاد (نظيفة تماماً بدون أي كتابة فوق التصميم) -->
+    <main id="canvas-container" class="relative flex-1 min-w-0 min-h-0 h-full w-full overflow-hidden bg-white">
+        <button id="btn-toggle-sidebar" type="button" onclick="UIController.toggleSidebar()"
+            class="absolute top-3 right-3 z-40 bg-slate-900/90 hover:bg-slate-800 text-white border border-slate-700/60 px-3 py-1.5 rounded-xl text-xs font-bold shadow-lg transition flex items-center gap-1.5 cursor-pointer"
+            title="إخفاء أو إظهار لوحة التحكم">
+            <span id="sidebar-toggle-icon">◀</span>
+            <span id="sidebar-toggle-text">إخفاء التحكم</span>
+        </button>
+    </main>
+
+    <!-- لوحة التحكم الجانبية -->
+    <aside id="sidebar" class="w-full md:w-80 lg:w-96 h-2/5 md:h-full shrink-0 bg-slate-900 text-slate-100 border-t md:border-t-0 md:border-r border-slate-800 flex flex-col z-30 shadow-2xl">
+        <div class="p-3.5 border-b border-slate-800 bg-slate-900 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <h1 class="font-extrabold text-sm text-sky-400">مكتب السرير الهندسي — الإصدار الأول</h1>
+                    <p class="text-[11px] text-slate-400">نظام المسمار والمجرى الدائري (1 وحدة = 1 سم)</p>
+                </div>
+                <button id="btn-bom" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs px-3 py-2 rounded-xl shadow transition flex items-center gap-1.5 cursor-pointer shrink-0">
+                    <span>📋 المقاسات</span>
+                </button>
+            </div>
+
+            <!-- زوايا الكاميرا وأزرار الحالة -->
+            <div class="grid grid-cols-2 gap-1.5">
+                <button onclick="UIController.setCameraPreset('perspective')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40 hover:bg-sky-500 hover:text-slate-950 transition cursor-pointer">
+                    🎥 منظور عام (3D)
+                </button>
+                <button onclick="UIController.setCameraPreset('bedView')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500 hover:text-slate-950 transition cursor-pointer">
+                    🛏️ منظور المستلقي
+                </button>
+                <button onclick="UIController.setCameraPreset('screenFront')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 hover:bg-indigo-500 hover:text-slate-950 transition cursor-pointer">
+                    🖥️ مواجهة الشاشة
+                </button>
+                <button onclick="UIController.setCameraPreset('topView')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition cursor-pointer">
+                    📐 مسقط علوي
+                </button>
+                <button onclick="UIController.toggleFoldedState()" id="btn-fold-toggle" class="col-span-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500 hover:text-slate-950 transition cursor-pointer">
+                    🔄 طي الذراع بجانب الحائط
+                </button>
+            </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-3.5 space-y-3">
+            <!-- 0. زاوية الذراع الأول على الحائط (مفصلة ربع قرص 0° - 90°) -->
+            <div class="bg-slate-800/50 border border-slate-700/60 p-3 rounded-2xl space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="text-xs font-bold text-slate-200">0. زاوية الذراع الأول (إبعاد عن السرير - ربع قرص)</label>
+                    <button id="lock-arm1" onclick="UIController.toggleLock('arm1')" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-pointer">
+                        🔓 مفتوح
+                    </button>
+                </div>
+                <div class="flex items-center gap-3">
+                    <input type="range" id="slider-arm1-angle" min="0" max="90" value="0" step="1" class="flex-1">
+                    <span id="val-arm1-angle" class="text-xs font-mono font-bold text-sky-400 w-12 text-left">0°</span>
+                </div>
+                <p class="text-[11px] text-slate-400">ربع قرص بمجرى دائري على الحائط يتحرك 90° فقط لإبعاد الذراع بالكامل عن السرير.</p>
+            </div>
+
+            <!-- 1. موقع العربة على الذراع الأول -->
+            <div class="bg-slate-800/50 border border-slate-700/60 p-3 rounded-2xl space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="text-xs font-bold text-slate-200">1. موقع العربة على الذراع الأول (البُعد عن الحائط)</label>
+                    <button id="lock-carriage" onclick="UIController.toggleLock('carriage')" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-pointer">
+                        🔓 مفتوح
+                    </button>
+                </div>
+                <div class="flex items-center gap-3">
+                    <input type="range" id="slider-carriage-z" min="28" max="72" value="55" step="1" class="flex-1">
+                    <span id="val-carriage-z" class="text-xs font-mono font-bold text-sky-400 w-12 text-left">55 سم</span>
+                </div>
+                <p class="text-[11px] text-slate-400">عربة حديدية (15 سم) تنزلق على ماسورة الحائط الواحدة (6×4 سم).</p>
+            </div>
+
+            <!-- 2. زاوية الذراع الثاني -->
+            <div class="bg-slate-800/50 border border-slate-700/60 p-3 rounded-2xl space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="text-xs font-bold text-slate-200">2. زاوية الذراع الثاني (مفصلة الركن)</label>
+                    <button id="lock-hinge" onclick="UIController.toggleLock('hinge')" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-pointer">
+                        🔓 مفتوح
+                    </button>
+                </div>
+                <div class="flex items-center gap-3">
+                    <input type="range" id="slider-hinge" min="22" max="90" value="90" step="1" class="flex-1">
+                    <span id="val-hinge" class="text-xs font-mono font-bold text-sky-400 w-12 text-left">90°</span>
+                </div>
+                <p class="text-[11px] text-slate-400">مقيدة من 22° (طي آمن بدون اصطدام بالحائط) إلى 90° (أقصى فرد عمودي على الذراع الأول).</p>
+            </div>
+
+            <!-- 3. ارتفاع عمود الطاولة -->
+            <div class="bg-slate-800/50 border border-slate-700/60 p-3 rounded-2xl space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="text-xs font-bold text-slate-200">3. ارتفاع عمود الطاولة (انزلاق رأسي)</label>
+                    <button id="lock-col" onclick="UIController.toggleLock('col')" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-pointer">
+                        🔓 مفتوح
+                    </button>
+                </div>
+                <div class="flex items-center gap-3">
+                    <input type="range" id="slider-col-y" min="-32" max="-12" value="-24" step="1" class="flex-1">
+                    <span id="val-col-y" class="text-xs font-mono font-bold text-amber-400 w-12 text-left">24 سم</span>
+                </div>
+                <p class="text-[11px] text-slate-400">العمود الرأسي (3×3 سم) ينزلق بالكامل والمفصلة القرصية مثبتة في أسفله.</p>
+            </div>
+
+            <!-- 4. زاوية ميل منضدة الكيبورد (مقيدة من 0° أفقي حتى -45° لأسفل) -->
+            <div class="bg-slate-800/50 border border-slate-700/60 p-3 rounded-2xl space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="text-xs font-bold text-slate-200">4. زاوية ميل المنضدة (قرص مقيد 0° إلى -45°)</label>
+                    <button id="lock-tray" onclick="UIController.toggleLock('tray')" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-pointer">
+                        🔓 مفتوح
+                    </button>
+                </div>
+                <div class="flex items-center gap-3">
+                    <input type="range" id="slider-tray-angle" min="-45" max="0" value="-12" step="1" class="flex-1">
+                    <span id="val-tray-angle" class="text-xs font-mono font-bold text-amber-400 w-12 text-left">-12°</span>
+                </div>
+                <p class="text-[11px] text-slate-400">قطاع قرصي مصغر يقيد المنضدة عند الاستواء (180° / 0° ميل) وبأقصى ميل لأسفل 45°.</p>
+            </div>
+
+            <!-- 5. إبعاد المنضدة الخشب للمعاينة -->
+            <div class="bg-slate-800/50 border border-slate-700/60 p-3 rounded-2xl space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="text-xs font-bold text-slate-200">5. إبعاد المنضدة الخشب (لمعاينة المفصلة)</label>
+                    <button id="btn-tray-inspect" onclick="UIController.toggleTrayInspect()" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-500/40 hover:bg-sky-500 hover:text-slate-950 transition cursor-pointer">
+                        👁️ إبعاد
+                    </button>
+                </div>
+                <div class="flex items-center gap-3">
+                    <input type="range" id="slider-tray-offset" min="0" max="35" value="0" step="1" class="flex-1">
+                    <span id="val-tray-offset" class="text-xs font-mono font-bold text-sky-400 w-12 text-left">0 سم</span>
+                </div>
+            </div>
+
+            <!-- 6. إمالة الشاشة -->
+            <div class="bg-slate-800/50 border border-slate-700/60 p-3 rounded-2xl space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="text-xs font-bold text-slate-200">6. زاوية إمالة الشاشة (VESA Tilt)</label>
+                    <span id="val-tilt" class="text-xs font-mono font-bold text-sky-400">-10°</span>
+                </div>
+                <input type="range" id="slider-tilt" min="-25" max="15" value="-10" step="1" class="w-full">
+            </div>
+
+            <!-- 7. أطوال الأذرع -->
+            <div class="bg-slate-800/50 border border-slate-700/60 p-3 rounded-2xl space-y-2.5">
+                <div class="space-y-1">
+                    <div class="flex justify-between text-xs">
+                        <span class="font-bold text-slate-200">7. طول الذراع الأول (ماسورة الحائط):</span>
+                        <span id="val-arm1-len" class="font-mono font-bold text-sky-400">80 سم</span>
+                    </div>
+                    <input type="range" id="slider-arm1-len" min="60" max="100" value="80" step="5" class="w-full">
+                </div>
+                <div class="space-y-1">
+                    <div class="flex justify-between text-xs">
+                        <span class="font-bold text-slate-200">8. طول الذراع الثاني الموازي للحائط:</span>
+                        <span id="val-arm2-len" class="font-mono font-bold text-sky-400">75 سم</span>
+                    </div>
+                    <input type="range" id="slider-arm2-len" min="60" max="90" value="75" step="5" class="w-full">
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- نافذة ورقة المقاسات للحداد -->
+    <div id="bom-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-800/60">
+                <div>
+                    <h3 class="font-extrabold text-base md:text-lg text-white">ورقة التنفيذ — الإصدار الأول (مسمار ومجرى)</h3>
+                    <p class="text-xs text-slate-400">تصميم نظيف بأقل عدد من القطع وأعلى صلابة</p>
+                </div>
+                <button id="close-bom" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer">✕</button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-3 text-xs leading-relaxed">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="bg-slate-800/70 p-3.5 rounded-2xl border border-slate-700">
+                        <h4 class="font-bold text-sky-400 mb-1.5">1. الذراع الأول (ماسورة واحدة عمودية على الحائط)</h4>
+                        <ul class="text-slate-300 space-y-1 list-disc list-inside">
+                            <li><strong>قاعدة الحائط ومفصلة ربع القرص:</strong> صفيحة حديد 22×10 سم + دعامة 45° بالأسفل تحمل عنقاً ثابتاً (12.5 سم) عليه <strong>ربع قرص</strong> بمجرى دائري (0°–90°) مع نصف دائرة جانبية بالذراع لإبعاده عن السرير.</li>
+                            <li><strong>ماسورة الذراع الأول:</strong> علبة حديد واحدة <strong>6×4 سم</strong> بطول إجمالي <strong id="bom-arm1" class="text-amber-400">80 سم</strong> (سُمك 2 مم).</li>
+                            <li><strong>مصد الأمان الطرفي:</strong> مسمار أو خوصة ملحومة في نهاية الماسورة لمنع خروج العربة.</li>
+                        </ul>
+                    </div>
+
+                    <div class="bg-slate-800/70 p-3.5 rounded-2xl border border-slate-700">
+                        <h4 class="font-bold text-sky-400 mb-1.5">2. العربة المنزلقة ومفصلة الركن (حرف L)</h4>
+                        <ul class="text-slate-300 space-y-1 list-disc list-inside">
+                            <li><strong>العربة المنزلقة:</strong> جراب حديدي بطول <strong>15 سم</strong> يحيط بعلبة الـ 6×4 سم + مقبض شد علوي.</li>
+                            <li><strong>مفصلة الركن (مقيدة 22°–90°):</strong> قطاع قرصي بمجرى دائري ملحوم بالعربة، أقصى فرد له 90° (تتعامد الأذرع) وأقصى طي 22° لمنع اصطدام المنضدة بالحائط.</li>
+                            <li><strong>الذراع الثاني:</strong> علبة حديد <strong>6×4 سم</strong> بطول <strong id="bom-arm2" class="text-amber-400">75 سم</strong> تمتد موازية للحائط.</li>
+                        </ul>
+                    </div>
+
+                    <div class="bg-slate-800/70 p-3.5 rounded-2xl border border-slate-700">
+                        <h4 class="font-bold text-sky-400 mb-1.5">3. عربة الشاشة (تصنيع) وحامل الشاشة (جاهز)</h4>
+                        <ul class="text-slate-300 space-y-1 list-disc list-inside">
+                            <li><strong>عربة الشاشة (تصنيع حداد):</strong> جراب حديدي بطول <strong>10 سم</strong> ينزلق على الذراع الثاني (6×4 سم) مع مقبض شد علوي وصفيحة أمامية مثقوبة.</li>
+                            <li><strong>حامل الشاشة (جاهز VESA):</strong> حامل شاشة/تلفاز جاهز يُركّب بالمسامير على وجه العربة ويوجه الشاشة نحو المستخدم المستلقي على السرير.</li>
+                        </ul>
+                    </div>
+
+                    <div class="bg-slate-800/70 p-3.5 rounded-2xl border border-slate-700">
+                        <h4 class="font-bold text-sky-400 mb-1.5">4. العمود المنزلق ومفصلة المنضدة (نصف قرص + خوصة)</h4>
+                        <ul class="text-slate-300 space-y-1 list-disc list-inside">
+                            <li><strong>الجراب الثابت والعمود:</strong> جراب 4×4 سم (12 سم) ينزلق بداخله عمود 3×3 سم (45 سم) بمصد أمان علوي.</li>
+                            <li><strong>مفصلة قفش الزاوية (مقيدة 0° إلى -45°):</strong> قطاع قرصي مصغر بمجرى محدود على حافة العمود الخلفية، يقيد المنضدة عند الوضع الأفقي (180°) وبأقصى ميل لأسفل 45° فقط.</li>
+                            <li><strong>حامل المنضدة واللوح:</strong> إطار مفرغ على شكل حرف (U) يتصل بالعمود من <strong>منتصفه</strong> لتحمّل الوزن، وفوقه لوح خشب 58×24 سم.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-3.5 border-t border-slate-800 bg-slate-900 flex justify-end">
+                <button id="close-bom-btn" class="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs cursor-pointer">
+                    تم، العودة للتصميم
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        'use strict';
+
+        // ==========================================
+        // 1. الإعدادات والثوابت الهندسية (1 وحدة = 1 سم)
+        // ==========================================
+        const APP_CONFIG = {
+            mountX: 8,
+            mountY: 102,
+            carriageLen: 15,
+            slidingColLen: 45,
+            wall: { startX: -72, endX: 18, height: 175, thickness: 10 },
+            bed: { x: 76, width: 116, length: 190, baseHeight: 26, mattressHeight: 16 }
+        };
+
+        // ==========================================
+        // 2. مولّد الخامات الإجرائية (Textures)
+        // ==========================================
+        const TextureFactory = {
+            createBrickTextures() {
+                const size = 512;
+                const colorCanvas = document.createElement('canvas');
+                const bumpCanvas = document.createElement('canvas');
+                colorCanvas.width = bumpCanvas.width = size;
+                colorCanvas.height = bumpCanvas.height = size;
+
+                const cCtx = colorCanvas.getContext('2d');
+                const bCtx = bumpCanvas.getContext('2d');
+
+                // مونة أسمنتية فاتحة دافئة
+                cCtx.fillStyle = '#d6cfc7';
+                cCtx.fillRect(0, 0, size, size);
+                bCtx.fillStyle = '#3a3a3a';
+                bCtx.fillRect(0, 0, size, size);
+
+                const rows = 8;
+                const cols = 4;
+                const rowH = size / rows;
+                const colW = size / cols;
+                const mortar = 5;
+                const brickPalette = ['#b86b52', '#a85f48', '#c2765c', '#9e5843', '#ba6f56'];
+
+                for (let r = 0; r < rows; r++) {
+                    const offset = (r % 2) * (colW / 2);
+                    for (let c = -1; c <= cols; c++) {
+                        const x = c * colW + offset + mortar / 2;
+                        const y = r * rowH + mortar / 2;
+                        const w = colW - mortar;
+                        const h = rowH - mortar;
+
+                        cCtx.fillStyle = brickPalette[(r * 3 + c + 10) % brickPalette.length];
+                        cCtx.fillRect(x, y, w, h);
+
+                        // نسيج طوبي خفيف داخل كل طوبة
+                        cCtx.fillStyle = 'rgba(0,0,0,0.06)';
+                        for (let s = 0; s < 14; s++) {
+                            const sx = x + ((s * 37) % Math.max(1, w - 8));
+                            const sy = y + ((s * 19) % Math.max(1, h - 4));
+                            cCtx.fillRect(sx, sy, 6, 3);
+                        }
+
+                        // خريطة البروز (Bump) لإبراز حواف الطوب تحت الإضاءة
+                        bCtx.fillStyle = '#dcdcdc';
+                        bCtx.fillRect(x, y, w, h);
+                    }
+                }
+
+                const map = new THREE.CanvasTexture(colorCanvas);
+                const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+                [map, bumpMap].forEach(t => {
+                    t.wrapS = THREE.RepeatWrapping;
+                    t.wrapT = THREE.RepeatWrapping;
+                    t.repeat.set(2.2, 4.2);
+                });
+                return { map, bumpMap };
+            },
+
+            createWoodTexture() {
+                const c = document.createElement('canvas');
+                c.width = 256; c.height = 256;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#b9834e';
+                ctx.fillRect(0, 0, 256, 256);
+                ctx.strokeStyle = 'rgba(85, 48, 20, 0.22)';
+                for (let i = 0; i < 55; i++) {
+                    ctx.lineWidth = 1 + Math.random() * 2;
+                    ctx.beginPath();
+                    const y = Math.random() * 256;
+                    ctx.moveTo(0, y);
+                    ctx.bezierCurveTo(85, y + (Math.random() - 0.5) * 12, 170, y + (Math.random() - 0.5) * 12, 256, y);
+                    ctx.stroke();
+                }
+                return new THREE.CanvasTexture(c);
+            },
+
+            createMattressTexture() {
+                const c = document.createElement('canvas');
+                c.width = 256; c.height = 256;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#d4dce4';
+                ctx.fillRect(0, 0, 256, 256);
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+                ctx.lineWidth = 1.5;
+                for (let i = -256; i < 512; i += 32) {
+                    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 256, 256); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(i, 256); ctx.lineTo(i + 256, 0); ctx.stroke();
+                }
+                const t = new THREE.CanvasTexture(c);
+                t.wrapS = THREE.RepeatWrapping;
+                t.wrapT = THREE.RepeatWrapping;
+                t.repeat.set(3, 5);
+                return t;
+            },
+
+            createScreenTexture() {
+                const c = document.createElement('canvas');
+                c.width = 512; c.height = 320;
+                const ctx = c.getContext('2d');
+                const g = ctx.createLinearGradient(0, 0, 512, 320);
+                g.addColorStop(0, '#0369a1');
+                g.addColorStop(1, '#1e293b');
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, 512, 320);
+
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+                ctx.roundRect(38, 30, 436, 240, 14);
+                ctx.fill();
+
+                ctx.fillStyle = '#38bdf8';
+                ctx.fillRect(62, 58, 120, 12);
+                ctx.fillStyle = '#475569';
+                ctx.fillRect(62, 86, 340, 10);
+                ctx.fillRect(62, 108, 290, 10);
+                ctx.fillRect(62, 130, 360, 10);
+                ctx.fillStyle = '#0ea5e9';
+                ctx.fillRect(62, 165, 160, 68);
+                ctx.fillStyle = '#334155';
+                ctx.fillRect(238, 165, 200, 68);
+
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.96)';
+                ctx.fillRect(0, 294, 512, 26);
+                return new THREE.CanvasTexture(c);
+            }
+        };
+
+        // ==========================================
+        // 3. لوحة الخامات المتوازنة (بدون بياض ساطع مفرط)
+        // ==========================================
+        const brickTex = TextureFactory.createBrickTextures();
+        const MaterialPalette = {
+            outerSteel: new THREE.MeshStandardMaterial({ color: 0x2f3b4c, metalness: 0.45, roughness: 0.42 }),
+            innerSteel: new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.52, roughness: 0.32 }),
+            chrome: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.22 }),
+            knob: new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.15, roughness: 0.5 }),
+            brass: new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.78, roughness: 0.25 }),
+            woodTray: new THREE.MeshStandardMaterial({ map: TextureFactory.createWoodTexture(), roughness: 0.55 }),
+            screenFront: new THREE.MeshStandardMaterial({
+                map: TextureFactory.createScreenTexture(),
+                roughness: 0.25,
+                emissive: 0x0284c7,
+                emissiveIntensity: 0.06
+            }),
+            brickWall: new THREE.MeshStandardMaterial({
+                map: brickTex.map,
+                bumpMap: brickTex.bumpMap,
+                bumpScale: 0.65,
+                roughness: 0.88
+            }),
+            wallCutCap: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.9 }),
+            wallTrim: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.75 }),
+            bedWood: new THREE.MeshStandardMaterial({ color: 0x7c563b, roughness: 0.65 }),
+            bedHeadboard: new THREE.MeshStandardMaterial({ color: 0x6a4830, roughness: 0.68 }),
+            mattress: new THREE.MeshStandardMaterial({ map: TextureFactory.createMattressTexture(), roughness: 0.82 }),
+            blanket: new THREE.MeshStandardMaterial({ color: 0x7aa4c4, roughness: 0.88 }),
+            pillow: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 }),
+            userBody: new THREE.MeshStandardMaterial({
+                color: 0x0284c7,
+                transparent: true,
+                opacity: 0.34,
+                roughness: 0.38,
+                depthWrite: false
+            })
+        };
+
+        // ==========================================
+        // 4. إعداد المشهد والكاميرا والإضاءة
+        // ==========================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xffffff);
+
+        const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 1, 1000);
+        camera.position.set(148, 138, 178);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setClearColor(0xffffff, 1);
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 0.92;
+        renderer.domElement.style.position = 'absolute';
+        renderer.domElement.style.top = '0';
+        renderer.domElement.style.left = '0';
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.target.set(55, 78, 52);
+        controls.minDistance = 40;
+        controls.maxDistance = 400;
+
+        // إضاءة متوازنة تمنع تبييض الألوان الفاتحة وتبرز ملمس الطوب والمعادن
+        scene.add(new THREE.HemisphereLight(0xf8fafc, 0xcbd5e1, 0.55));
+        scene.add(new THREE.AmbientLight(0xffffff, 0.30));
+
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.78);
+        dirLight.position.set(110, 195, 145);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.bias = -0.0005;
+        dirLight.shadow.camera.near = 10;
+        dirLight.shadow.camera.far = 520;
+        const sd = 200;
+        dirLight.shadow.camera.left = -sd;
+        dirLight.shadow.camera.right = sd;
+        dirLight.shadow.camera.top = sd;
+        dirLight.shadow.camera.bottom = -sd;
+        scene.add(dirLight);
+
+        const fillLight = new THREE.DirectionalLight(0xe2e8f0, 0.32);
+        fillLight.position.set(-100, 90, -110);
+        scene.add(fillLight);
+
+        // ==========================================
+        // 5. بناء البيئة: الأرضية + الحائط الطوبي المقصوص + السرير + المستلقي
+        // ==========================================
+        function buildEnvironment() {
+            const floorShadowPlane = new THREE.Mesh(
+                new THREE.PlaneGeometry(460, 460),
+                new THREE.ShadowMaterial({ opacity: 0.16 })
+            );
+            floorShadowPlane.rotation.x = -Math.PI / 2;
+            floorShadowPlane.receiveShadow = true;
+            scene.add(floorShadowPlane);
+
+            const gridHelper = new THREE.GridHelper(300, 30, 0xcbd5e1, 0xe2e8f0);
+            gridHelper.position.y = 0.05;
+            scene.add(gridHelper);
+
+            // الحائط الطوبي: أكبر (أعرض لليسار وأعلى) ومقصوص عند بداية السرير (X = 18) لعدم حجب الشاشة من الخلف
+            const wWidth = APP_CONFIG.wall.endX - APP_CONFIG.wall.startX;
+            const wCenterX = (APP_CONFIG.wall.startX + APP_CONFIG.wall.endX) / 2;
+            const wH = APP_CONFIG.wall.height;
+            const wT = APP_CONFIG.wall.thickness;
+
+            // مصفوفة خامات تجعل وجه القطع (+X) بلون مقطع معماري نظيف وبقية الأوجه طوبية
+            const wallMats = [
+                MaterialPalette.wallCutCap,
+                MaterialPalette.brickWall,
+                MaterialPalette.wallTrim,
+                MaterialPalette.wallTrim,
+                MaterialPalette.brickWall,
+                MaterialPalette.brickWall
+            ];
+            const wallMesh = new THREE.Mesh(new THREE.BoxGeometry(wWidth, wH, wT), wallMats);
+            wallMesh.position.set(wCenterX, wH / 2, -wT / 2);
+            wallMesh.castShadow = true;
+            wallMesh.receiveShadow = true;
+            scene.add(wallMesh);
+
+            // وزرة سفلية للحائط الطوبي
+            const baseboard = new THREE.Mesh(
+                new THREE.BoxGeometry(wWidth, 9, 1.4),
+                MaterialPalette.wallTrim
+            );
+            baseboard.position.set(wCenterX, 4.5, 0.7);
+            baseboard.receiveShadow = true;
+            scene.add(baseboard);
+
+            // السرير: يبدأ مباشرة من بعد قص الحائط (X = 18 إلى 134)
+            const bed = APP_CONFIG.bed;
+            const bedBase = new THREE.Mesh(
+                new THREE.BoxGeometry(bed.width, bed.baseHeight, bed.length),
+                MaterialPalette.bedWood
+            );
+            bedBase.position.set(bed.x, bed.baseHeight / 2, bed.length / 2);
+            bedBase.castShadow = true;
+            bedBase.receiveShadow = true;
+            scene.add(bedBase);
+
+            const headboard = new THREE.Mesh(
+                new THREE.BoxGeometry(bed.width + 2, 42, 4),
+                MaterialPalette.bedHeadboard
+            );
+            headboard.position.set(bed.x, 47, 2);
+            headboard.castShadow = true;
+            headboard.receiveShadow = true;
+            scene.add(headboard);
+
+            const mattress = new THREE.Mesh(
+                new THREE.BoxGeometry(bed.width - 4, bed.mattressHeight, bed.length - 6),
+                MaterialPalette.mattress
+            );
+            mattress.position.set(bed.x, bed.baseHeight + bed.mattressHeight / 2, bed.length / 2 + 1);
+            mattress.castShadow = true;
+            mattress.receiveShadow = true;
+            scene.add(mattress);
+
+            const blanket = new THREE.Mesh(
+                new THREE.BoxGeometry(bed.width - 3, 2.5, 110),
+                MaterialPalette.blanket
+            );
+            blanket.position.set(bed.x, 42.5, 133);
+            blanket.receiveShadow = true;
+            scene.add(blanket);
+
+            const pillow = new THREE.Mesh(
+                new THREE.BoxGeometry(52, 7, 28),
+                MaterialPalette.pillow
+            );
+            pillow.position.set(bed.x, 45.5, 18);
+            pillow.castShadow = true;
+            pillow.receiveShadow = true;
+            scene.add(pillow);
+
+            // المجسم التوضيحي للمستخدم المستلقي على السرير
+            const userGroup = new THREE.Group();
+            const px = bed.x;
+            const uMat = MaterialPalette.userBody;
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(9, 20, 20), uMat);
+            head.position.set(px, 53.5, 19);
+            userGroup.add(head);
+
+            const neck = new THREE.Mesh(new THREE.CylinderGeometry(4, 4.5, 7, 12), uMat);
+            neck.position.set(px, 50.8, 27);
+            neck.rotation.x = Math.PI / 2.2;
+            userGroup.add(neck);
+
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(32, 14, 46), uMat);
+            torso.position.set(px, 49.5, 50);
+            torso.rotation.x = 0.06;
+            userGroup.add(torso);
+
+            const hips = new THREE.Mesh(new THREE.BoxGeometry(30, 13, 14), uMat);
+            hips.position.set(px, 48.5, 76);
+            userGroup.add(hips);
+
+            [-9, 9].forEach(dx => {
+                const thigh = new THREE.Mesh(new THREE.BoxGeometry(11, 11, 40), uMat);
+                thigh.position.set(px + dx, 47.5, 102);
+                userGroup.add(thigh);
+
+                const calf = new THREE.Mesh(new THREE.BoxGeometry(9.5, 9.5, 40), uMat);
+                calf.position.set(px + dx, 47, 140);
+                userGroup.add(calf);
+
+                const foot = new THREE.Mesh(new THREE.BoxGeometry(9, 13, 8), uMat);
+                foot.position.set(px + dx, 50, 161);
+                userGroup.add(foot);
+            });
+
+            [-1, 1].forEach(side => {
+                const upperArm = new THREE.Mesh(new THREE.BoxGeometry(7.5, 7.5, 25), uMat);
+                upperArm.position.set(px + side * 20, 46.5, 42);
+                userGroup.add(upperArm);
+
+                const forearm = new THREE.Mesh(new THREE.BoxGeometry(6.5, 6.5, 24), uMat);
+                forearm.position.set(px + side * 17, 54, 56);
+                forearm.rotation.x = -0.6;
+                forearm.rotation.y = side * 0.22;
+                userGroup.add(forearm);
+            });
+
+            scene.add(userGroup);
+        }
+
+        // ==========================================
+        // 6. بناء التجميع الميكانيكي للمكتب المفصلي
+        // ==========================================
+        function createStarKnob(scale = 1) {
+            const g = new THREE.Group();
+            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.55 * scale, 0.55 * scale, 2.8 * scale, 14), MaterialPalette.chrome);
+            stem.position.y = 1.4 * scale;
+            g.add(stem);
+
+            const head = new THREE.Group();
+            head.position.y = 2.8 * scale;
+            head.add(new THREE.Mesh(new THREE.CylinderGeometry(1.7 * scale, 1.5 * scale, 1.3 * scale, 18), MaterialPalette.knob));
+            for (let i = 0; i < 6; i++) {
+                const a = (i / 6) * Math.PI * 2;
+                const lobe = new THREE.Mesh(new THREE.CylinderGeometry(0.7 * scale, 0.7 * scale, 1.2 * scale, 10), MaterialPalette.knob);
+                lobe.position.set(Math.cos(a) * 1.75 * scale, 0, Math.sin(a) * 1.75 * scale);
+                head.add(lobe);
+            }
+            g.add(head);
+            return g;
+        }
+
+        function createCurvedSlotPath(slotR, halfW, a0, a1) {
+            const p = new THREE.Path();
+            const rIn = slotR - halfW;
+            const rOut = slotR + halfW;
+            p.absarc(0, 0, rOut, a1, a0, true);
+            p.absarc(
+                slotR * Math.cos(a0),
+                slotR * Math.sin(a0),
+                halfW,
+                a0,
+                a0 + Math.PI,
+                true
+            );
+            p.absarc(0, 0, rIn, a0, a1, false);
+            p.absarc(
+                slotR * Math.cos(a1),
+                slotR * Math.sin(a1),
+                halfW,
+                a1 + Math.PI,
+                a1,
+                true
+            );
+            return p;
+        }
+
+        function buildDeskAssembly() {
+            const { mountX, mountY, carriageLen, slidingColLen } = APP_CONFIG;
+            const assembly = new THREE.Group();
+            scene.add(assembly);
+
+            // أ. صفيحة الحائط + الدعامة المائلة بزاوية 45° بالاتجاه الصحيح لزيادة العزم
+            const wallPlate = new THREE.Mesh(new THREE.BoxGeometry(10, 22, 0.8), MaterialPalette.outerSteel);
+            wallPlate.position.set(mountX, mountY - 4, 0.4);
+            wallPlate.castShadow = true;
+            assembly.add(wallPlate);
+
+            [[-3.2, 4.8], [3.2, 4.8], [-3.2, -12.8], [3.2, -12.8]].forEach(([bx, by]) => {
+                const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 1.2, 6), MaterialPalette.chrome);
+                bolt.rotation.x = Math.PI / 2;
+                bolt.position.set(mountX + bx, mountY + by, 0.9);
+                assembly.add(bolt);
+            });
+
+            const braceShape = new THREE.Shape();
+            braceShape.moveTo(0.8, -15.0);
+            braceShape.lineTo(12.8, -3.0);
+            braceShape.lineTo(8.3, -3.0);
+            braceShape.lineTo(0.8, -10.5);
+            braceShape.closePath();
+
+            const braceGeo = new THREE.ExtrudeGeometry(braceShape, { depth: 3.2, bevelEnabled: false });
+            braceGeo.translate(0, 0, -1.6);
+            const brace = new THREE.Mesh(braceGeo, MaterialPalette.innerSteel);
+            brace.rotation.y = -Math.PI / 2;
+            brace.position.set(mountX, mountY, 0);
+            brace.castShadow = true;
+            assembly.add(brace);
+
+            // ب. مفصلة الحائط (ربع قرص ثابت على الحامل + نصف دائرة جانبية بالذراع الأول للحركة 90° بعيداً عن السرير)
+            const ARM1_PIVOT_Z = 12.5;
+            const ARM1_BOLT_X = 3.0;
+            const ARM1_BOLT_Z = 3.5;
+            const ARM1_SLOT_R = Math.hypot(ARM1_BOLT_X, ARM1_BOLT_Z);
+            const ARM1_BOLT_ANG = Math.atan2(ARM1_BOLT_Z, ARM1_BOLT_X);
+            const ARM1_DISC_R = ARM1_SLOT_R + 1.5;
+
+            // عنق ثابت ممتد من صفيحة الحائط وتستند تحته الدعامة المائلة 45°
+            const arm1FixedStub = new THREE.Mesh(new THREE.BoxGeometry(4, 6, ARM1_PIVOT_Z - 0.8), MaterialPalette.outerSteel);
+            arm1FixedStub.position.set(mountX, mountY, 0.8 + (ARM1_PIVOT_Z - 0.8) / 2);
+            arm1FixedStub.castShadow = true;
+            assembly.add(arm1FixedStub);
+
+            const arm1StubRoundEnd = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 6.0, 24), MaterialPalette.outerSteel);
+            arm1StubRoundEnd.position.set(mountX, mountY, ARM1_PIVOT_Z);
+            assembly.add(arm1StubRoundEnd);
+
+            // ربع قرص ثابت بمجرى دائري (يمتد من 30° إلى 160° ليسمح بدوران 0° إلى 90° نحو الحائط -X)
+            const qDiscShape = new THREE.Shape();
+            const qStart = THREE.MathUtils.degToRad(30);
+            const qEnd = THREE.MathUtils.degToRad(160);
+            qDiscShape.moveTo(-2.0, -4.5);
+            qDiscShape.lineTo(2.0, -4.5);
+            qDiscShape.lineTo(2.0, 0);
+            qDiscShape.lineTo(ARM1_DISC_R * Math.cos(qStart), ARM1_DISC_R * Math.sin(qStart));
+            qDiscShape.absarc(0, 0, ARM1_DISC_R, qStart, qEnd, false);
+            qDiscShape.lineTo(-2.0, 0);
+            qDiscShape.closePath();
+
+            const qCenterHole = new THREE.Path();
+            qCenterHole.absarc(0, 0, 0.65, 0, Math.PI * 2, true);
+            qDiscShape.holes.push(qCenterHole);
+            qDiscShape.holes.push(
+                createCurvedSlotPath(
+                    ARM1_SLOT_R,
+                    0.44,
+                    ARM1_BOLT_ANG - THREE.MathUtils.degToRad(4),
+                    ARM1_BOLT_ANG + THREE.MathUtils.degToRad(94)
+                )
+            );
+
+            const qDiscGeo = new THREE.ExtrudeGeometry(qDiscShape, { depth: 0.55, bevelEnabled: false });
+            const arm1QuarterDisc = new THREE.Mesh(qDiscGeo, MaterialPalette.outerSteel);
+            arm1QuarterDisc.rotation.x = Math.PI / 2;
+            arm1QuarterDisc.position.set(mountX, mountY + 3.63, ARM1_PIVOT_Z);
+            arm1QuarterDisc.castShadow = true;
+            assembly.add(arm1QuarterDisc);
+
+            // الشفة السفلية لمحور الذراع الأول ومحور الدوران
+            const arm1BotEar = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.65, 4.6), MaterialPalette.outerSteel);
+            arm1BotEar.position.set(mountX, mountY - 3.40, ARM1_PIVOT_Z - 1.0);
+            assembly.add(arm1BotEar);
+
+            const arm1WBot = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.25, 16), MaterialPalette.brass);
+            arm1WBot.position.set(mountX, mountY - 3.0, ARM1_PIVOT_Z);
+            assembly.add(arm1WBot);
+
+            const arm1HingePin = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 7.6, 14), MaterialPalette.chrome);
+            arm1HingePin.position.set(mountX, mountY + 0.05, ARM1_PIVOT_Z);
+            assembly.add(arm1HingePin);
+
+            const arm1PinCap = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.45, 6), MaterialPalette.chrome);
+            arm1PinCap.position.set(mountX, mountY + 3.85, ARM1_PIVOT_Z);
+            assembly.add(arm1PinCap);
+
+            // مجموعة الدوران للذراع الأول حول الحائط (0° وضع العمل، 90° مبتعد عن السرير بمحاذاة الحائط)
+            const arm1PivotGroup = new THREE.Group();
+            arm1PivotGroup.position.set(mountX, mountY, ARM1_PIVOT_Z);
+            assembly.add(arm1PivotGroup);
+
+            const arm1PivotRoundEnd = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 6.0, 24), MaterialPalette.outerSteel);
+            arm1PivotRoundEnd.castShadow = true;
+            arm1PivotGroup.add(arm1PivotRoundEnd);
+
+            const ARM1_RAIL_BASE_LEN = 80 - ARM1_PIVOT_Z;
+            const arm1Rail = new THREE.Mesh(new THREE.BoxGeometry(4, 6, ARM1_RAIL_BASE_LEN), MaterialPalette.outerSteel);
+            arm1Rail.position.set(0, 0, ARM1_RAIL_BASE_LEN / 2);
+            arm1Rail.castShadow = true;
+            arm1PivotGroup.add(arm1Rail);
+
+            // قطعة نصف دائرية جانبية على الذراع الأول (+X) بنفس مستواه لاستقبال المسمار
+            const arm1SideEarShape = new THREE.Shape();
+            arm1SideEarShape.moveTo(0, -2.1);
+            arm1SideEarShape.absarc(0, 0, 2.1, -Math.PI / 2, Math.PI / 2, false);
+            arm1SideEarShape.closePath();
+
+            const arm1SideEarGeo = new THREE.ExtrudeGeometry(arm1SideEarShape, { depth: 0.55, bevelEnabled: false });
+            const arm1SideHalfDisc = new THREE.Mesh(arm1SideEarGeo, MaterialPalette.innerSteel);
+            arm1SideHalfDisc.rotation.x = Math.PI / 2;
+            arm1SideHalfDisc.position.set(2.0, 3.00, ARM1_BOLT_Z);
+            arm1SideHalfDisc.castShadow = true;
+            arm1PivotGroup.add(arm1SideHalfDisc);
+
+            const arm1ClampNut = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.5, 6), MaterialPalette.brass);
+            arm1ClampNut.position.set(ARM1_BOLT_X, 2.20, ARM1_BOLT_Z);
+            arm1PivotGroup.add(arm1ClampNut);
+
+            const arm1HingeKnob = createStarKnob(0.9);
+            arm1HingeKnob.position.set(ARM1_BOLT_X, 3.72, ARM1_BOLT_Z);
+            arm1PivotGroup.add(arm1HingeKnob);
+
+            const arm1SlotBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 1.65, 12), MaterialPalette.chrome);
+            arm1SlotBolt.position.set(0, -0.75, 0);
+            arm1HingeKnob.add(arm1SlotBolt);
+
+            const endStopperPlate = new THREE.Mesh(new THREE.BoxGeometry(5.6, 7.6, 0.8), MaterialPalette.chrome);
+            endStopperPlate.position.set(0, 0, ARM1_RAIL_BASE_LEN + 0.4);
+            arm1PivotGroup.add(endStopperPlate);
+
+            // ج. العربة المنزلقة + مفصلة الركن المدمجة (تتحرك مع الذراع الأول)
+            const carriageGroup = new THREE.Group();
+            carriageGroup.position.set(0, 0, 55 - ARM1_PIVOT_Z);
+            arm1PivotGroup.add(carriageGroup);
+
+            const carriageSleeve = new THREE.Mesh(new THREE.BoxGeometry(4.8, 6.8, carriageLen), MaterialPalette.innerSteel);
+            carriageSleeve.castShadow = true;
+            carriageGroup.add(carriageSleeve);
+
+            const carriageKnob = createStarKnob(1.0);
+            carriageKnob.position.set(0, 3.5, 0);
+            carriageGroup.add(carriageKnob);
+
+            const clevisGroup = new THREE.Group();
+            clevisGroup.position.set(2.4, 0, 0);
+            carriageGroup.add(clevisGroup);
+
+            // استبدال شفة المفصلة العلوية بنصف قرص أصغر ملحوم مباشرة في عربة الذراع
+            const HINGE_PIVOT_X = 3.4;
+            const ARM2_BOLT_X = 3.7;
+            const ARM2_BOLT_Z = 2.9;
+            const HINGE_SLOT_R = Math.hypot(ARM2_BOLT_X, ARM2_BOLT_Z);
+            const ARM2_BOLT_ANG = Math.atan2(ARM2_BOLT_Z, ARM2_BOLT_X);
+            const HINGE_DISC_R = HINGE_SLOT_R + 1.5;
+
+            const hingeDiscShape = new THREE.Shape();
+            const dStart = ARM2_BOLT_ANG - THREE.MathUtils.degToRad(84);
+            const dEnd = ARM2_BOLT_ANG + THREE.MathUtils.degToRad(18);
+            hingeDiscShape.moveTo(-HINGE_PIVOT_X, -4.2);
+            hingeDiscShape.lineTo(HINGE_DISC_R * Math.cos(dStart), HINGE_DISC_R * Math.sin(dStart));
+            hingeDiscShape.absarc(0, 0, HINGE_DISC_R, dStart, dEnd, false);
+            hingeDiscShape.lineTo(-HINGE_PIVOT_X, 4.2);
+            hingeDiscShape.closePath();
+
+            const hingeCenterHole = new THREE.Path();
+            hingeCenterHole.absarc(0, 0, 0.65, 0, Math.PI * 2, true);
+            hingeDiscShape.holes.push(hingeCenterHole);
+            hingeDiscShape.holes.push(
+                createCurvedSlotPath(
+                    HINGE_SLOT_R,
+                    0.44,
+                    ARM2_BOLT_ANG - THREE.MathUtils.degToRad(70),
+                    ARM2_BOLT_ANG + THREE.MathUtils.degToRad(3)
+                )
+            );
+
+            const hingeDiscGeo = new THREE.ExtrudeGeometry(hingeDiscShape, { depth: 0.55, bevelEnabled: false });
+            const hingeHalfDisc = new THREE.Mesh(hingeDiscGeo, MaterialPalette.outerSteel);
+            hingeHalfDisc.rotation.x = Math.PI / 2;
+            hingeHalfDisc.position.set(HINGE_PIVOT_X, 3.63, 0);
+            hingeHalfDisc.castShadow = true;
+            clevisGroup.add(hingeHalfDisc);
+
+            // الشفة السفلية للمفصلة ملحومة مباشرة بالعربة
+            const botEar = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.65, 4.6), MaterialPalette.outerSteel);
+            botEar.position.set(2.4, -3.40, 0);
+            clevisGroup.add(botEar);
+
+            const wBot = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.25, 16), MaterialPalette.brass);
+            wBot.position.set(HINGE_PIVOT_X, -3.0, 0);
+            clevisGroup.add(wBot);
+
+            const hingePin = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 7.6, 14), MaterialPalette.chrome);
+            hingePin.position.set(HINGE_PIVOT_X, 0.05, 0);
+            clevisGroup.add(hingePin);
+
+            const hingePinCap = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.45, 6), MaterialPalette.chrome);
+            hingePinCap.position.set(HINGE_PIVOT_X, 3.85, 0);
+            clevisGroup.add(hingePinCap);
+
+            // د. الذراع الثاني الموازي للحائط + نصف دائرة ملحومة في جانبه وبنفس مستواه لاستقبال المسمار
+            const arm2PivotGroup = new THREE.Group();
+            arm2PivotGroup.position.set(HINGE_PIVOT_X, 0, 0);
+            clevisGroup.add(arm2PivotGroup);
+
+            const arm2PivotRoundEnd = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 6.0, 24), MaterialPalette.outerSteel);
+            arm2PivotRoundEnd.castShadow = true;
+            arm2PivotGroup.add(arm2PivotRoundEnd);
+
+            const arm2Mesh = new THREE.Mesh(new THREE.BoxGeometry(75, 6, 4), MaterialPalette.outerSteel);
+            arm2Mesh.position.set(37.5, 0, 0);
+            arm2Mesh.castShadow = true;
+            arm2PivotGroup.add(arm2Mesh);
+
+            // قطعة نصف دائرية ملحومة في جانب الذراع الثاني (+Z) وبنفس مستواه العلوي (Y = 2.45..3.00)
+            const sideEarShape = new THREE.Shape();
+            sideEarShape.moveTo(2.1, 0);
+            sideEarShape.absarc(0, 0, 2.1, 0, Math.PI, false);
+            sideEarShape.closePath();
+
+            const sideEarGeo = new THREE.ExtrudeGeometry(sideEarShape, { depth: 0.55, bevelEnabled: false });
+            const arm2SideHalfDisc = new THREE.Mesh(sideEarGeo, MaterialPalette.innerSteel);
+            arm2SideHalfDisc.rotation.x = Math.PI / 2;
+            arm2SideHalfDisc.position.set(ARM2_BOLT_X, 3.00, 2.0);
+            arm2SideHalfDisc.castShadow = true;
+            arm2PivotGroup.add(arm2SideHalfDisc);
+
+            // الصمولة السفلية أسفل نصف الدائرة الجانبية والمسمار المار عبر مجرى العربة إليها
+            const arm2ClampNut = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.5, 6), MaterialPalette.brass);
+            arm2ClampNut.position.set(ARM2_BOLT_X, 2.20, ARM2_BOLT_Z);
+            arm2PivotGroup.add(arm2ClampNut);
+
+            const hingeKnob = createStarKnob(0.9);
+            hingeKnob.position.set(ARM2_BOLT_X, 3.72, ARM2_BOLT_Z);
+            arm2PivotGroup.add(hingeKnob);
+
+            const hingeSlotBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 1.65, 12), MaterialPalette.chrome);
+            hingeSlotBolt.position.set(0, -0.75, 0);
+            hingeKnob.add(hingeSlotBolt);
+
+            // هـ. نهاية الذراع الثاني: حامل الشاشة المستقيم المستقل + العمود المنزلق
+            const arm2TipGroup = new THREE.Group();
+            arm2TipGroup.position.set(73, 0, 0);
+            arm2PivotGroup.add(arm2TipGroup);
+
+            // 1. عربة حاملة للشاشة (تصنيع حداد) + حامل شاشة جاهز (VESA) مثبت عليها
+            const monitorMount = new THREE.Group();
+            monitorMount.position.set(-14, 0, 0);
+            arm2TipGroup.add(monitorMount);
+
+            // أ) العربة الحاملة للشاشة (من صنعنا): جراب ينزلق على الذراع الثاني بمقبض شد وصفيحة تثبيت
+            const monitorCarriage = new THREE.Mesh(new THREE.BoxGeometry(10.0, 6.8, 4.8), MaterialPalette.innerSteel);
+            monitorCarriage.castShadow = true;
+            monitorMount.add(monitorCarriage);
+
+            const monitorCarriageKnob = createStarKnob(0.85);
+            monitorCarriageKnob.position.set(0, 3.5, 0);
+            monitorMount.add(monitorCarriageKnob);
+
+            const carriageMountPlate = new THREE.Mesh(new THREE.BoxGeometry(10.0, 10.0, 0.6), MaterialPalette.outerSteel);
+            carriageMountPlate.position.set(0, 0, -2.7);
+            carriageMountPlate.castShadow = true;
+            monitorMount.add(carriageMountPlate);
+
+            // ب) حامل الشاشة الجاهز (أسود مطفي): قاعدة مسامير + رقبة مفصلية + صفيحة VESA
+            const commercialMountMat = new THREE.MeshStandardMaterial({ color: 0x161b22, metalness: 0.35, roughness: 0.45 });
+
+            const readyBasePlate = new THREE.Mesh(new THREE.BoxGeometry(8.8, 8.8, 0.45), commercialMountMat);
+            readyBasePlate.position.set(0, 0, -3.22);
+            monitorMount.add(readyBasePlate);
+
+            [[-3.4, 3.4], [3.4, 3.4], [-3.4, -3.4], [3.4, -3.4]].forEach(([bx, by]) => {
+                const mountBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.5, 6), MaterialPalette.chrome);
+                mountBolt.rotation.x = Math.PI / 2;
+                mountBolt.position.set(bx, by, -3.45);
+                monitorMount.add(mountBolt);
+            });
+
+            const readyNeckBar = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.8, 6.4), commercialMountMat);
+            readyNeckBar.position.set(0, 0, -6.5);
+            readyNeckBar.castShadow = true;
+            monitorMount.add(readyNeckBar);
+
+            const readyTiltDrum = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 4.4, 16), commercialMountMat);
+            readyTiltDrum.rotation.z = Math.PI / 2;
+            readyTiltDrum.position.set(0, 0, -9.8);
+            monitorMount.add(readyTiltDrum);
+
+            const monitorTiltGroup = new THREE.Group();
+            monitorTiltGroup.position.set(0, 0, -10.4);
+            monitorMount.add(monitorTiltGroup);
+
+            const vesa = new THREE.Mesh(new THREE.BoxGeometry(11.5, 11.5, 0.5), commercialMountMat);
+            vesa.position.set(0, 0, -0.45);
+            monitorTiltGroup.add(vesa);
+
+            [[-4.4, 4.4], [4.4, 4.4], [-4.4, -4.4], [4.4, -4.4]].forEach(([vx, vy]) => {
+                const vBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.55, 8), MaterialPalette.chrome);
+                vBolt.rotation.x = Math.PI / 2;
+                vBolt.position.set(vx, vy, -0.15);
+                monitorTiltGroup.add(vBolt);
+            });
+
+            const monitorBody = new THREE.Mesh(
+                new THREE.BoxGeometry(52, 31, 2.0),
+                [MaterialPalette.knob, MaterialPalette.knob, MaterialPalette.knob, MaterialPalette.knob, MaterialPalette.knob, MaterialPalette.screenFront]
+            );
+            monitorBody.position.set(0, 1.5, -1.7);
+            monitorBody.castShadow = true;
+            monitorTiltGroup.add(monitorBody);
+
+            // 2. الجراب الرأسي الثابت والعمود المنزلق والطاولة
+            const verticalSleeve = new THREE.Mesh(new THREE.BoxGeometry(4.4, 12, 4.4), MaterialPalette.outerSteel);
+            verticalSleeve.position.set(0, -1, 0);
+            verticalSleeve.castShadow = true;
+            arm2TipGroup.add(verticalSleeve);
+
+            const colKnob = createStarKnob(0.95);
+            colKnob.rotation.z = -Math.PI / 2;
+            colKnob.position.set(2.2, -1, 0);
+            arm2TipGroup.add(colKnob);
+
+            const slidingColumnGroup = new THREE.Group();
+            slidingColumnGroup.position.set(0, -24, 0);
+            arm2TipGroup.add(slidingColumnGroup);
+
+            const slidingColMesh = new THREE.Mesh(new THREE.BoxGeometry(3.0, slidingColLen, 3.0), MaterialPalette.innerSteel);
+            slidingColMesh.position.set(0, slidingColLen / 2, 0);
+            slidingColMesh.castShadow = true;
+            slidingColumnGroup.add(slidingColMesh);
+
+            const topSafetyCap = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.2, 5.2), MaterialPalette.chrome);
+            topSafetyCap.position.set(0, slidingColLen + 0.6, 0);
+            slidingColumnGroup.add(topSafetyCap);
+
+            // --- مفصلة المنضدة: قطاع قرصي مصغر على حافة العمود (مقيد 0° إلى -45°) + خوصة مستقيمة ---
+            const HALF_DISC_R = 5.0;
+            const SLOT_RADIUS = 3.5;
+            const SLOT_HALF_W = 0.44;
+
+            // أ) قطاع قرصي ثابت مصغر ملحوم على الحافة اليمنى (+X) لخلف العمود يقيد الميل بين 0° و -45°
+            const edgeZ = 1.3;
+            const tStart = THREE.MathUtils.degToRad(-20);
+            const tEnd = THREE.MathUtils.degToRad(65);
+            const halfDiscShape = new THREE.Shape();
+            halfDiscShape.moveTo(edgeZ, HALF_DISC_R * Math.sin(tStart));
+            halfDiscShape.lineTo(HALF_DISC_R * Math.cos(tStart), HALF_DISC_R * Math.sin(tStart));
+            halfDiscShape.absarc(0, 0, HALF_DISC_R, tStart, tEnd, false);
+            halfDiscShape.lineTo(edgeZ, 3.3);
+            halfDiscShape.closePath();
+            halfDiscShape.holes.push(
+                createCurvedSlotPath(
+                    SLOT_RADIUS,
+                    SLOT_HALF_W,
+                    THREE.MathUtils.degToRad(-3),
+                    THREE.MathUtils.degToRad(48)
+                )
+            );
+
+            const halfDiscGeo = new THREE.ExtrudeGeometry(halfDiscShape, { depth: 0.55, bevelEnabled: false });
+            const columnHalfDisc = new THREE.Mesh(halfDiscGeo, MaterialPalette.outerSteel);
+            columnHalfDisc.rotation.y = -Math.PI / 2;
+            columnHalfDisc.position.set(1.50, 0, 0); // يمتد على X من 0.95 إلى 1.50 بمحاذاة حافة العمود
+            columnHalfDisc.castShadow = true;
+            slidingColumnGroup.add(columnHalfDisc);
+
+            // محور المفصلة المار بأسفل العمود
+            const trayPivotAxle = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 4.6, 16), MaterialPalette.chrome);
+            trayPivotAxle.rotation.z = Math.PI / 2;
+            trayPivotAxle.position.set(0, 0, 0);
+            slidingColumnGroup.add(trayPivotAxle);
+
+            // ب) الحامل المتحرك للمنضدة + الخوصة المستقيمة + الصمولة + المسمار في الاتجاه المعاكس
+            const trayPivotGroup = new THREE.Group();
+            trayPivotGroup.position.set(0, 0, 0);
+            slidingColumnGroup.add(trayPivotGroup);
+
+            // خوصة مستقيمة بتصميم هندسي مشطوف ومستدير الأطراف تنطبق على وجه نصف القرص
+            const lugShape = new THREE.Shape();
+            lugShape.moveTo(-3.2, -3.05);
+            lugShape.lineTo(0, -1.45);
+            lugShape.lineTo(SLOT_RADIUS, -1.32);
+            lugShape.absarc(SLOT_RADIUS, 0, 1.32, -Math.PI / 2, Math.PI / 2, false);
+            lugShape.lineTo(0, 1.45);
+            lugShape.lineTo(-3.2, 0.35);
+            lugShape.closePath();
+
+            const lugGeo = new THREE.ExtrudeGeometry(lugShape, {
+                depth: 0.45,
+                bevelEnabled: true,
+                bevelThickness: 0.05,
+                bevelSize: 0.05,
+                bevelSegments: 2
+            });
+            lugGeo.translate(0, 0, -0.225);
+            const trayStraightLug = new THREE.Mesh(lugGeo, MaterialPalette.innerSteel);
+            trayStraightLug.rotation.y = -Math.PI / 2;
+            trayStraightLug.position.set(1.82, 0, 0);
+            trayStraightLug.castShadow = true;
+            trayPivotGroup.add(trayStraightLug);
+
+            // وصلة الارتكاز اليسرى المقابلة (-X) بشكل مستدير متناسق
+            const leftLugShape = new THREE.Shape();
+            leftLugShape.moveTo(-3.2, -3.05);
+            leftLugShape.lineTo(0, -1.45);
+            leftLugShape.absarc(0, 0, 1.45, -Math.PI / 2, Math.PI / 2, false);
+            leftLugShape.lineTo(-3.2, 0.35);
+            leftLugShape.closePath();
+
+            const leftLugGeo = new THREE.ExtrudeGeometry(leftLugShape, {
+                depth: 0.45,
+                bevelEnabled: true,
+                bevelThickness: 0.05,
+                bevelSize: 0.05,
+                bevelSegments: 2
+            });
+            leftLugGeo.translate(0, 0, -0.225);
+            const leftPivotLink = new THREE.Mesh(leftLugGeo, MaterialPalette.innerSteel);
+            leftPivotLink.rotation.y = -Math.PI / 2;
+            leftPivotLink.position.set(-1.82, 0, 0);
+            leftPivotLink.castShadow = true;
+            trayPivotGroup.add(leftPivotLink);
+
+            // الصمولة المثبتة على الوجه الخارجي للخوصة المستقيمة (+X)
+            const clampNut = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.55, 6), MaterialPalette.brass);
+            clampNut.rotation.z = Math.PI / 2;
+            clampNut.position.set(2.38, 0, SLOT_RADIUS);
+            trayPivotGroup.add(clampNut);
+
+            // المسمار في الاتجاه المعاكس (-X نحو +X): يمر عبر مجرى نصف القرص ثم الخوصة المستقيمة إلى الصمولة
+            const trayLockKnob = createStarKnob(0.85);
+            trayLockKnob.rotation.z = Math.PI / 2;
+            trayLockKnob.position.set(0.65, 0, SLOT_RADIUS);
+            trayPivotGroup.add(trayLockKnob);
+
+            const boltShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 2.2, 12), MaterialPalette.chrome);
+            boltShaft.position.set(0, -1.0, 0);
+            trayLockKnob.add(boltShaft);
+
+            // حامل المنضدة الخشبية على شكل حرف (U) مُزاح ليتوسطه العمود (من منتصفه وليس من الزاوية)
+            const frameShape = new THREE.Shape();
+            frameShape.moveTo(-14.0, -2.0);
+            frameShape.lineTo(14.0, -2.0);
+            frameShape.lineTo(14.0, -20.0);
+            frameShape.lineTo(12.1, -20.0);
+            frameShape.lineTo(12.1, -3.9);
+            frameShape.lineTo(-12.1, -3.9);
+            frameShape.lineTo(-12.1, -20.0);
+            frameShape.lineTo(-14.0, -20.0);
+            frameShape.closePath();
+
+            const frameGeo = new THREE.ExtrudeGeometry(frameShape, { depth: 0.85, bevelEnabled: false });
+            const traySupportFrame = new THREE.Mesh(frameGeo, MaterialPalette.outerSteel);
+            traySupportFrame.rotation.x = Math.PI / 2;
+            traySupportFrame.position.set(0, -2.20, 0);
+            traySupportFrame.castShadow = true;
+            trayPivotGroup.add(traySupportFrame);
+
+            // مجموعة المنضدة الخشب متمركزة على العمود (X = 0) وقابلة للتحريك للمعاينة
+            const woodTopGroup = new THREE.Group();
+            trayPivotGroup.add(woodTopGroup);
+
+            const woodenTray = new THREE.Mesh(new THREE.BoxGeometry(58, 1.8, 24), MaterialPalette.woodTray);
+            woodenTray.position.set(0, -1.3, -14);
+            woodenTray.castShadow = true;
+            woodenTray.receiveShadow = true;
+            woodTopGroup.add(woodenTray);
+
+            const frontLip = new THREE.Mesh(new THREE.BoxGeometry(58, 1.6, 0.9), MaterialPalette.knob);
+            frontLip.position.set(0, 0.0, -25.5);
+            woodTopGroup.add(frontLip);
+
+            const keyboard = new THREE.Mesh(new THREE.BoxGeometry(35, 1.1, 12.5), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 }));
+            keyboard.position.set(5, 0.0, -14.5);
+            woodTopGroup.add(keyboard);
+
+            const mouse = new THREE.Mesh(new THREE.BoxGeometry(6, 1.6, 10), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 }));
+            mouse.position.set(-20, 0.2, -14.5);
+            woodTopGroup.add(mouse);
+
+            return {
+                ARM1_PIVOT_Z,
+                ARM1_RAIL_BASE_LEN,
+                arm1PivotGroup,
+                arm1HingeKnob,
+                arm1Rail,
+                endStopperPlate,
+                carriageGroup,
+                carriageKnob,
+                hingeKnob,
+                arm2PivotGroup,
+                arm2Mesh,
+                arm2TipGroup,
+                monitorTiltGroup,
+                colKnob,
+                slidingColumnGroup,
+                trayPivotGroup,
+                trayLockKnob,
+                woodTopGroup
+            };
+        }
+
+        // ==========================================
+        // 7. وحدة التحكم بالواجهة والحالة (UIController)
+        // ==========================================
+        buildEnvironment();
+        const rig = buildDeskAssembly();
+
+        const UIController = (() => {
+            const state = {
+                arm1Angle: 0,
+                carriageZ: 55,
+                hingeAngle: 90,
+                colY: -24,
+                trayAngle: -12,
+                trayOffset: 0,
+                tilt: -10,
+                arm1Len: 80,
+                arm2Len: 75,
+                locks: { arm1: false, carriage: false, hinge: false, col: false, tray: false },
+                isFolded: false,
+                sidebarOpen: true
+            };
+
+            const els = {
+                sArm1Angle: document.getElementById('slider-arm1-angle'),
+                sCarriageZ: document.getElementById('slider-carriage-z'),
+                sHinge: document.getElementById('slider-hinge'),
+                sColY: document.getElementById('slider-col-y'),
+                sTrayAngle: document.getElementById('slider-tray-angle'),
+                sTrayOffset: document.getElementById('slider-tray-offset'),
+                sTilt: document.getElementById('slider-tilt'),
+                sArm1Len: document.getElementById('slider-arm1-len'),
+                sArm2Len: document.getElementById('slider-arm2-len'),
+                modal: document.getElementById('bom-modal'),
+                sidebar: document.getElementById('sidebar'),
+                toggleIcon: document.getElementById('sidebar-toggle-icon'),
+                toggleText: document.getElementById('sidebar-toggle-text')
+            };
+
+            function syncModel() {
+                const maxCarriageZ = state.arm1Len - (APP_CONFIG.carriageLen / 2) - 1;
+                els.sCarriageZ.max = maxCarriageZ;
+                if (state.carriageZ > maxCarriageZ) {
+                    state.carriageZ = maxCarriageZ;
+                    els.sCarriageZ.value = maxCarriageZ;
+                }
+
+                // زاوية الذراع الأول على الحائط (0° عمودي على الحائط، 90° مبتعد نحو -X بمحاذاة الحائط)
+                rig.arm1PivotGroup.rotation.y = -THREE.MathUtils.degToRad(state.arm1Angle);
+                document.getElementById('val-arm1-angle').textContent = `${state.arm1Angle}°`;
+
+                rig.carriageGroup.position.z = state.carriageZ - rig.ARM1_PIVOT_Z;
+                document.getElementById('val-carriage-z').textContent = `${state.carriageZ} سم`;
+
+                rig.arm2PivotGroup.rotation.y = THREE.MathUtils.degToRad(90 - state.hingeAngle);
+                document.getElementById('val-hinge').textContent = `${state.hingeAngle}°`;
+
+                rig.slidingColumnGroup.position.y = state.colY;
+                document.getElementById('val-col-y').textContent = `${Math.abs(state.colY)} سم`;
+
+                rig.trayPivotGroup.rotation.x = THREE.MathUtils.degToRad(state.trayAngle);
+                document.getElementById('val-tray-angle').textContent = `${state.trayAngle}°`;
+
+                rig.woodTopGroup.position.z = -state.trayOffset;
+                document.getElementById('val-tray-offset').textContent = `${state.trayOffset} سم`;
+                document.getElementById('btn-tray-inspect').textContent = state.trayOffset > 0 ? '↩️ إرجاع' : '👁️ إبعاد';
+
+                rig.monitorTiltGroup.rotation.x = THREE.MathUtils.degToRad(state.tilt);
+                document.getElementById('val-tilt').textContent = `${state.tilt}°`;
+
+                const railLen = state.arm1Len - rig.ARM1_PIVOT_Z;
+                rig.arm1Rail.scale.z = railLen / rig.ARM1_RAIL_BASE_LEN;
+                rig.arm1Rail.position.z = railLen / 2;
+                rig.endStopperPlate.position.z = railLen + 0.4;
+                document.getElementById('val-arm1-len').textContent = `${state.arm1Len} سم`;
+                document.getElementById('bom-arm1').textContent = `${state.arm1Len} سم`;
+
+                rig.arm2Mesh.scale.x = state.arm2Len / 75;
+                rig.arm2Mesh.position.x = state.arm2Len / 2;
+                rig.arm2TipGroup.position.x = state.arm2Len - 2;
+                document.getElementById('val-arm2-len').textContent = `${state.arm2Len} سم`;
+                document.getElementById('bom-arm2').textContent = `${state.arm2Len} سم`;
+            }
+
+            function handleResize() {
+                const w = container.clientWidth;
+                const h = container.clientHeight;
+                if (w === 0 || h === 0) return;
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h);
+            }
+
+            function toggleLock(key) {
+                state.locks[key] = !state.locks[key];
+                const locked = state.locks[key];
+                const map = {
+                    arm1: { slider: els.sArm1Angle, btn: document.getElementById('lock-arm1'), knob: rig.arm1HingeKnob, axis: 'y', v0: 3.72, v1: 3.60 },
+                    carriage: { slider: els.sCarriageZ, btn: document.getElementById('lock-carriage'), knob: rig.carriageKnob, axis: 'y', v0: 3.5, v1: 3.0 },
+                    hinge: { slider: els.sHinge, btn: document.getElementById('lock-hinge'), knob: rig.hingeKnob, axis: 'y', v0: 3.72, v1: 3.60 },
+                    col: { slider: els.sColY, btn: document.getElementById('lock-col'), knob: rig.colKnob, axis: 'x', v0: 2.2, v1: 1.8 },
+                    tray: { slider: els.sTrayAngle, btn: document.getElementById('lock-tray'), knob: rig.trayLockKnob, axis: 'x', v0: 0.65, v1: 0.88 }
+                };
+                const item = map[key];
+                item.slider.disabled = locked;
+                item.btn.textContent = locked ? '🔒 مشدود' : '🔓 مفتوح';
+                item.btn.className = locked
+                    ? 'text-[10px] font-bold px-2 py-0.5 rounded-md bg-red-500/20 text-red-300 border border-red-500/40 cursor-pointer'
+                    : 'text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-pointer';
+                item.knob.position[item.axis] = locked ? item.v1 : item.v0;
+            }
+
+            function toggleTrayInspect() {
+                state.trayOffset = state.trayOffset > 0 ? 0 : 28;
+                els.sTrayOffset.value = state.trayOffset;
+                syncModel();
+            }
+
+            function setCameraPreset(mode) {
+                if (mode === 'perspective') {
+                    camera.position.set(148, 138, 178);
+                    controls.target.set(55, 78, 52);
+                } else if (mode === 'bedView') {
+                    camera.position.set(76, 57, 22);
+                    controls.target.set(74, 96, 48);
+                } else if (mode === 'screenFront') {
+                    camera.position.set(74, 102, -55);
+                    controls.target.set(72, 95, 45);
+                } else if (mode === 'topView') {
+                    camera.position.set(55, 255, 55);
+                    controls.target.set(55, 75, 55);
+                }
+            }
+
+            function toggleFoldedState() {
+                ['arm1', 'carriage', 'hinge', 'col', 'tray'].forEach(k => { if (state.locks[k]) toggleLock(k); });
+                state.isFolded = !state.isFolded;
+                const btn = document.getElementById('btn-fold-toggle');
+                if (state.isFolded) {
+                    state.arm1Angle = 90;
+                    state.carriageZ = 28;
+                    state.hingeAngle = 22;
+                    state.colY = -12;
+                    state.trayAngle = 0;
+                    btn.textContent = '🛏️ فرد المكتب للاستخدام';
+                } else {
+                    state.arm1Angle = 0;
+                    state.carriageZ = 55;
+                    state.hingeAngle = 90;
+                    state.colY = -24;
+                    state.trayAngle = -12;
+                    btn.textContent = '🔄 طي الذراع بجانب الحائط';
+                }
+                els.sArm1Angle.value = state.arm1Angle;
+                els.sCarriageZ.value = state.carriageZ;
+                els.sHinge.value = state.hingeAngle;
+                els.sColY.value = state.colY;
+                els.sTrayAngle.value = state.trayAngle;
+                syncModel();
+            }
+
+            function toggleSidebar() {
+                state.sidebarOpen = !state.sidebarOpen;
+                if (state.sidebarOpen) {
+                    els.sidebar.classList.remove('hidden');
+                    els.toggleIcon.textContent = '◀';
+                    els.toggleText.textContent = 'إخفاء التحكم';
+                } else {
+                    els.sidebar.classList.add('hidden');
+                    els.toggleIcon.textContent = '▶';
+                    els.toggleText.textContent = 'إظهار التحكم';
+                }
+                requestAnimationFrame(handleResize);
+                setTimeout(handleResize, 40);
+            }
+
+            function init() {
+                els.sArm1Angle.addEventListener('input', e => { state.arm1Angle = +e.target.value; syncModel(); });
+                els.sCarriageZ.addEventListener('input', e => { state.carriageZ = +e.target.value; syncModel(); });
+                els.sHinge.addEventListener('input', e => { state.hingeAngle = +e.target.value; syncModel(); });
+                els.sColY.addEventListener('input', e => { state.colY = +e.target.value; syncModel(); });
+                els.sTrayAngle.addEventListener('input', e => { state.trayAngle = +e.target.value; syncModel(); });
+                els.sTrayOffset.addEventListener('input', e => { state.trayOffset = +e.target.value; syncModel(); });
+                els.sTilt.addEventListener('input', e => { state.tilt = +e.target.value; syncModel(); });
+                els.sArm1Len.addEventListener('input', e => { state.arm1Len = +e.target.value; syncModel(); });
+                els.sArm2Len.addEventListener('input', e => { state.arm2Len = +e.target.value; syncModel(); });
+
+                document.getElementById('btn-bom').onclick = () => { els.modal.classList.remove('hidden'); els.modal.classList.add('flex'); };
+                document.getElementById('close-bom').onclick = () => { els.modal.classList.add('hidden'); els.modal.classList.remove('flex'); };
+                document.getElementById('close-bom-btn').onclick = () => { els.modal.classList.add('hidden'); els.modal.classList.remove('flex'); };
+
+                window.addEventListener('resize', handleResize);
+                syncModel();
+            }
+
+            return { init, toggleLock, toggleTrayInspect, setCameraPreset, toggleFoldedState, toggleSidebar };
+        })();
+
+        // ==========================================
+        // 8. حلقة التشغيل
+        // ==========================================
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function() {
+            UIController.init();
+            animate();
+        };
+    </script>
+</body>
+</html>
